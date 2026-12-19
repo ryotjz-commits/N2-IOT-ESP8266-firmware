@@ -2,6 +2,7 @@
 #include "storage.h"
 #include "relay.h"
 #include <time.h>
+static bool readLocalTime(struct tm *out){ time_t now=time(nullptr); if(now<1600000000) return false; localtime_r(&now,out); return true; }
 TimerSchedule timerSchedule;
 void TimerSchedule::begin(){ for(uint8_t i=0;i<4;i++){ ChannelTimer t=storage.getTimer(i); if(t.active){t.startedAt=millis();timerStart[i]=millis();storage.setTimer(i,t);} } }
 void TimerSchedule::startTimer(uint8_t ch,bool target,uint32_t durationMs){ if(ch>=4)return; ChannelTimer t; t.active=true;t.target=target;t.remainingMs=durationMs;t.startedAt=millis();timerStart[ch]=millis();storage.setTimer(ch,t); }
@@ -32,7 +33,7 @@ bool TimerSchedule::getScheduleInfo(uint8_t ch, ChannelSchedule &schedule, bool 
  windowActive=false;minutesToChange=0;nextOn=false;
  if(!schedule.enabled || schedule.onMinute>=1440 || schedule.offMinute>=1440 || schedule.onMinute==schedule.offMinute)return true;
  struct tm ti;
- time_t epoch=time(nullptr); if(epoch < 1700000000) return false; localtime_r(&epoch,&ti);
+ if(!readLocalTime(&ti))return false;
  uint16_t nowMinute=(uint16_t)(ti.tm_hour*60+ti.tm_min);
  if(schedule.onMinute<schedule.offMinute){
   windowActive=(nowMinute>=schedule.onMinute && nowMinute<schedule.offMinute);
@@ -71,7 +72,7 @@ void TimerSchedule::update(){
 
  // Jadwal membutuhkan waktu lokal yang valid dari NTP.
  struct tm ti;
- time_t epoch=time(nullptr); if(epoch < 1700000000) return; localtime_r(&epoch,&ti);
+ if(!readLocalTime(&ti))return;
  const int minuteOfDay=ti.tm_hour*60+ti.tm_min;
  const int minuteKey=ti.tm_yday*1440+minuteOfDay;
  if(minuteKey==lastMinute)return;

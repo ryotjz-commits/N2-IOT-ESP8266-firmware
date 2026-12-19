@@ -1,31 +1,7 @@
 #include "button.h"
 #include "config.h"
 #include "relay.h"
+#include <Wire.h>
 Button button;
-static uint8_t readButtons() {
-  Wire.beginTransmission(PCF8574_ADDRESS);
-  Wire.write(0xFF); // quasi-bidirectional: release all pins for input
-  if (Wire.endTransmission() != 0) return 0xFF;
-  Wire.requestFrom((int)PCF8574_ADDRESS, 1);
-  if (!Wire.available()) return 0xFF;
-  return (uint8_t)Wire.read();
-}
-void Button::begin() {
-  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-  Wire.setClock(100000);
-  readButtons();
-  uint8_t v = readButtons();
-  for (uint8_t i=0;i<4;i++) { raw[i]=stable[i]=(v >> i) & 1; changed[i]=millis(); }
-}
-void Button::update() {
-  uint32_t now=millis();
-  uint8_t pins=readButtons();
-  for(uint8_t i=0;i<4;i++) {
-    bool v=(pins >> i) & 1;
-    if(v!=raw[i]) { raw[i]=v; changed[i]=now; }
-    if((uint32_t)(now-changed[i])>=BUTTON_DEBOUNCE_MS && stable[i]!=raw[i]) {
-      stable[i]=raw[i];
-      if(stable[i]==LOW) relay.setRelay(i,!relay.getRelay(i),SRC_BUTTON);
-    }
-  }
-}
+void Button::begin(){ Wire.begin(I2C_SDA_PIN,I2C_SCL_PIN); Wire.beginTransmission(PCF8574_ADDRESS); Wire.write(0xFF); uint8_t err=Wire.endTransmission(); if(err)Serial.printf("[PCF8574] Tidak terdeteksi di 0x%02X (error %u)\n",PCF8574_ADDRESS,err); rawMask=stableMask=0xFF; changedAt=millis(); }
+void Button::update(){ Wire.requestFrom((uint8_t)PCF8574_ADDRESS,(uint8_t)1); if(!Wire.available())return; uint8_t v=Wire.read();uint32_t now=millis();if(v!=rawMask){rawMask=v;changedAt=now;}if((uint32_t)(now-changedAt)>=BUTTON_DEBOUNCE_MS && stableMask!=rawMask){uint8_t pressed=(uint8_t)(stableMask & (uint8_t)~rawMask);stableMask=rawMask;for(uint8_t i=0;i<4;i++)if(pressed&(1<<i))relay.setRelay(i,!relay.getRelay(i),SRC_BUTTON);}}
