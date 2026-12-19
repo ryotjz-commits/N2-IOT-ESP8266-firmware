@@ -6,7 +6,7 @@
 #include "wifi_manager.h"
 #include "timer_schedule.h"
 ESP8266WebServer server(WEB_PORT); WebDashboard webDashboard;
-static String page(){return R"HTML(<!doctype html>
+static const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1220"><title>N2 IOT</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--panel2:#1c293d;--text:#edf3fb;--muted:#91a0b5;--line:#29384e;--accent:#27c99a;--accent2:#149b7b;--danger:#ef6b73;--shadow:0 12px 32px rgba(0,0,0,.18)}
@@ -50,9 +50,9 @@ async function saveSchedule(ch){let a=$('son'+ch).value.split(':').map(Number),b
 async function restart(){if(!confirm('Restart ESP8266 sekarang?'))return;try{await api('/api/restart',{method:'POST'});alert('ESP8266 sedang restart.')}catch(e){}}
 async function resetAll(){if(confirm('Hapus semua konfigurasi dan restart?')){try{await api('/api/reset',{method:'POST'})}catch(e){}}}
 setInterval(refresh,1000);refresh();
-</script></body></html>)HTML";}
+</script></body></html>)HTML";
 static void sendJson(const String& s){server.send(200,"application/json",s);}
-void WebDashboard::begin(){ server.on("/",HTTP_GET,[]{server.send(200,"text/html",page());});
+void WebDashboard::begin(){ server.on("/",HTTP_GET,[]{server.send_P(200,"text/html",PAGE);});
  server.on("/api/state",HTTP_GET,[]{String s="{\"channels\":[";for(int i=0;i<4;i++){if(i)s+=",";uint32_t remaining=0;bool timerActive=timerSchedule.getTimerStatus(i,remaining);ChannelSchedule sc;bool window=false,nextOn=false;uint16_t until=0;bool clockValid=timerSchedule.getScheduleInfo(i,sc,window,until,nextOn);String name=storage.getString((String("chname")+i).c_str(),String("Relay ")+String(i+1));name.replace("\\", "\\\\");name.replace("\"", "\\\"");s+="{\"name\":\""+name+"\",\"relay\":";s+=relay.getRelay(i)?"true":"false";s+=",\"timerActive\":";s+=timerActive?"true":"false";s+=",\"remainingMs\":"+String(remaining);s+=",\"scheduleActive\":";s+=sc.enabled?"true":"false";s+=",\"scheduleOn\":"+String(sc.onMinute);s+=",\"scheduleOff\":"+String(sc.offMinute);s+=",\"windowActive\":";s+=window?"true":"false";s+=",\"minutesToChange\":"+String(until);s+=",\"nextOn\":";s+=nextOn?"true":"false";s+=",\"clockValid\":";s+=clockValid?"true":"false";s+="}";}s+="]}";sendJson(s);});
  server.on("/api/channelname",HTTP_POST,[]{int ch=server.arg("ch").toInt();String name=server.arg("name");name.trim();if(ch<0||ch>3||!name.length()||name.length()>20){server.send(400,"application/json","{\"ok\":false,\"error\":\"nama tidak valid (1-20 karakter)\"}");return;}name.replace("\"", "");name.replace("\\", "");storage.putString((String("chname")+ch).c_str(),name);sendJson("{\"ok\":true}");});
  server.on("/api/relay",HTTP_GET,[]{int c=server.arg("ch").toInt();bool v=server.arg("state").toInt()!=0;relay.setRelay(c,v,SRC_WEB);sendJson("{\"ok\":true}");});
