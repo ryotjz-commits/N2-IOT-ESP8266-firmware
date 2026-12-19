@@ -28,14 +28,23 @@ jobs:
           arduino-cli core install esp8266:esp8266 --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
           arduino-cli lib install Blynk
 
+      - name: Prepare Arduino sketch folder
+        run: |
+          # Arduino CLI requires the sketch's main .ino filename to match its folder name.
+          mkdir -p build/N2_IOT build/output
+          cp N2_IOT.ino build/N2_IOT/N2_IOT.ino
+          cp -R src build/N2_IOT/src
+
       - name: Compile NodeMCU 1.0 (ESP-12E)
         run: |
-          mkdir -p build
-          arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --output-dir build .
+          arduino-cli compile \
+            --fqbn esp8266:esp8266:nodemcuv2 \
+            --output-dir build/output \
+            build/N2_IOT
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:
           name: N2_IOT-ESP8266-NodeMCU-1.0
-          path: build/*.bin
+          path: build/output/*.bin
           if-no-files-found: error
